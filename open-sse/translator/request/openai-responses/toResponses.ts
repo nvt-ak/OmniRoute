@@ -403,13 +403,14 @@ export function openaiToOpenAIResponsesRequest(
   const knownCallIds = new Set(
     input
       .filter(
-        (item: { type?: string; call_id?: string }) => item.type === "function_call" && item.call_id
+        (item: { type?: string; call_id?: string }) =>
+          (item.type === "function_call" || item.type === "custom_tool_call") && item.call_id
       )
       .map((item: { type?: string; call_id?: string }) => item.call_id)
   );
   const orphanFilteredInput = input.filter((item: { type?: string; call_id?: string }) => {
-    if (item.type === "function_call_output" && item.call_id) {
-      return knownCallIds.has(item.call_id);
+    if (item.type === "function_call_output" || item.type === "custom_tool_call_output") {
+      return !!item.call_id && knownCallIds.has(item.call_id);
     }
     return true;
   });
@@ -425,14 +426,19 @@ export function openaiToOpenAIResponsesRequest(
     orphanFilteredInput
       .filter(
         (item: { type?: string; call_id?: string }) =>
-          item.type === "function_call_output" && item.call_id
+          (item.type === "function_call_output" || item.type === "custom_tool_call_output") &&
+          item.call_id
       )
       .map((item: { type?: string; call_id?: string }) => item.call_id)
   );
   const pairedInput: JsonRecord[] = [];
   for (const item of orphanFilteredInput as Array<{ type?: string; call_id?: string }>) {
     pairedInput.push(item);
-    if (item.type === "function_call" && item.call_id && !pairedOutputCallIds.has(item.call_id)) {
+    if (
+      (item.type === "function_call" || item.type === "custom_tool_call") &&
+      item.call_id &&
+      !pairedOutputCallIds.has(item.call_id)
+    ) {
       pairedInput.push({
         type: "function_call_output",
         call_id: item.call_id,
