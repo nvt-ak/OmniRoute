@@ -7,6 +7,7 @@
  * shapes), and attach an `_omniroute` meta blob to a log payload. Side-effect-free; behaviour is
  * byte-identical to the previous module-level functions.
  */
+import { pickCacheCreationTokens } from "../../utils/pickCacheCreationTokens.ts";
 
 export type GeminiPromptCacheMode = "off" | "implicit";
 export type GeminiPromptCacheEvidence = "hit" | "miss" | "unreported" | "invalid";
@@ -111,18 +112,21 @@ export function buildCacheUsageLogMeta(
     usageRecord.prompt_tokens_details && typeof usageRecord.prompt_tokens_details === "object"
       ? (usageRecord.prompt_tokens_details as Record<string, unknown>)
       : undefined;
-  const hasCacheFields = hasCacheUsageFields(usageRecord, promptTokenDetails);
+  const inputTokenDetails =
+    usageRecord.input_tokens_details && typeof usageRecord.input_tokens_details === "object"
+      ? (usageRecord.input_tokens_details as Record<string, unknown>)
+      : undefined;
+  const hasCacheFields =
+    hasCacheUsageFields(usageRecord, promptTokenDetails) ||
+    hasCacheUsageFields(usageRecord, inputTokenDetails);
   const cacheReadTokens = toPositiveNumber(
     usageRecord.cache_read_input_tokens ??
       usageRecord.cached_tokens ??
-      promptTokenDetails?.cached_tokens
+      promptTokenDetails?.cached_tokens ??
+      inputTokenDetails?.cached_tokens
   );
-  const cacheCreationTokens = toPositiveNumber(
-    usageRecord.cache_creation_input_tokens ??
-      promptTokenDetails?.cache_creation_tokens ??
-      promptTokenDetails?.cache_write_tokens ??
-      usageRecord.cache_write_tokens
-  );
+  const reportedCacheCreationTokens = pickCacheCreationTokens(usageRecord);
+  const cacheCreationTokens = toNonNegativeNumber(reportedCacheCreationTokens);
 
   const geminiPromptCache = geminiOptions
     ? buildGeminiPromptCacheMeta(usageRecord, promptTokenDetails, hasCacheFields, geminiOptions)
@@ -130,7 +134,8 @@ export function buildCacheUsageLogMeta(
 
   if (!hasCacheFields && !geminiPromptCache) return null;
   return {
-    ...(hasCacheFields ? { cacheReadTokens, cacheCreationTokens } : {}),
+    ...(hasCacheFields ? { cacheReadTokens } : {}),
+    ...(cacheCreationTokens !== null ? { cacheCreationTokens } : {}),
     ...(geminiPromptCache ? { geminiPromptCache } : {}),
   };
 }

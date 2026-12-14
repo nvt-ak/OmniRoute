@@ -52,7 +52,6 @@ test("buildCacheUsageLogMeta emits bounded Gemini cache evidence", () => {
 
   assert.deepEqual(meta, {
     cacheReadTokens: 40_929,
-    cacheCreationTokens: 0,
     geminiPromptCache: {
       schemaVersion: 1,
       mode: "implicit",
