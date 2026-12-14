@@ -13,7 +13,10 @@ import { finalizeResponsesTerminalStatus } from "../helpers/responsesTerminalSta
 import { shouldParseTextualReasoningTags } from "../../handlers/responseSanitizer.ts";
 import { getReadableReasoningValue } from "../../utils/reasoningFields.ts";
 import { resolveResponsesCacheUsageDetails } from "../../utils/resolveResponsesCacheUsageDetails.ts";
-import { pickCacheCreationInPrompt } from "../../utils/pickCacheCreationTokens.ts";
+import {
+  pickCacheCreationInPrompt,
+  pickCacheCreationTokens,
+} from "../../utils/pickCacheCreationTokens.ts";
 import {
   isInternalReasoningPlaceholder,
   stripInternalReasoningPlaceholder,
@@ -1475,7 +1478,8 @@ function openaiResponsesToOpenAIResponseStream(chunk, state) {
         responseUsage.input_tokens_details?.cached_tokens ||
         responseUsage.prompt_tokens_details?.cached_tokens ||
         0;
-      const cacheCreationTokens = responseUsage.cache_creation_input_tokens || 0;
+      const reportedCacheCreationTokens = pickCacheCreationTokens(responseUsage);
+      const cacheCreationTokens = reportedCacheCreationTokens ?? 0;
       const reasoningTokens =
         responseUsage.output_tokens_details?.reasoning_tokens ||
         responseUsage.completion_tokens_details?.reasoning_tokens ||
@@ -1503,12 +1507,12 @@ function openaiResponsesToOpenAIResponseStream(chunk, state) {
       };
 
       // Add prompt_tokens_details if cache tokens exist
-      if (cacheReadTokens > 0 || cacheCreationTokens > 0) {
+      if (cacheReadTokens > 0 || reportedCacheCreationTokens !== undefined) {
         state.usage.prompt_tokens_details = {};
         if (cacheReadTokens > 0) {
           state.usage.prompt_tokens_details.cached_tokens = cacheReadTokens;
         }
-        if (cacheCreationTokens > 0) {
+        if (reportedCacheCreationTokens !== undefined) {
           state.usage.prompt_tokens_details.cache_creation_tokens = cacheCreationTokens;
           state.usage.prompt_tokens_details.cache_creation_in_prompt =
             anthropicKeys || sourceWriteInPrompt !== false;
